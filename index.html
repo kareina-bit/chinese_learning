@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Flashcard Hán Tự - Click to Show/Hide</title>
+  <style>
+    :root { 
+      --primary: #14b8a6; 
+      --success-bg: #dcfce7; --success-border: #22c55e; 
+      --error-bg: #fee2e2; --error-border: #ef4444; 
+    }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; background-color: #f8fafc; color: #334155; }
+    
+    .nav-button {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: #3b82f6;
+      color: white;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+    .nav-button:hover {
+      background: #2563eb;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+    }
+    .container { max-width: 1000px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+    
+    h2 { text-align: center; color: var(--primary); margin-bottom: 20px; }
+    
+    .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+    .btn-group { display: flex; gap: 10px; }
+    
+    button { 
+      padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; 
+      font-weight: 600; transition: 0.2s; background: var(--primary); color: white;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    button:disabled { background: #cbd5e1; cursor: not-allowed; }
+    button.secondary { background: #64748b; }
+
+    .page-info { font-weight: bold; color: #475569; }
+
+    table { border-collapse: collapse; width: 100%; background: white; margin-top: 10px; border-radius: 8px; overflow: hidden; table-layout: fixed; }
+    th, td { border: 1px solid #e2e8f0; padding: 12px; text-align: center; overflow: hidden; }
+    th { background: #f1f5f9; color: #1e293b; position: relative; }
+    
+    /* Các ô dữ liệu có thể nhấn được */
+    .clickable-cell { cursor: pointer; transition: background 0.2s; }
+    .clickable-cell:hover { background-color: #f1f5f9; }
+
+    .eye-icon { cursor: pointer; margin-left: 5px; font-size: 1.1em; }
+    .eye-icon:hover { color: var(--primary); }
+
+    .hanzi { font-size: 1.5em; font-weight: bold; }
+    .pinyin { color: #0891b2; font-weight: 500; }
+    .meaning { color: #334155; }
+    
+    /* CSS cho trạng thái ẩn */
+    .hidden { color: transparent !important; user-select: none; background: #f1f5f9 !important; border-radius: 4px; }
+    
+    input[type="text"] { 
+      width: 85%; padding: 8px; border: 2px solid #cbd5e1; border-radius: 6px; 
+      text-align: center; font-size: 1.1em; outline: none; transition: 0.2s; background: #fff;
+    }
+    input.correct { background-color: var(--success-bg) !important; border-color: var(--success-border) !important; color: #166534; }
+    input.wrong { background-color: var(--error-bg) !important; border-color: var(--error-border) !important; color: #991b1b; }
+  </style>
+</head>
+<body>
+
+<a href="react.html" class="nav-button">Luyện phản xạ nói →</a>
+
+<div class="container">
+  <h2>Luyện tập Hán tự chuyên ngành</h2>
+
+  <div class="controls">
+    <div class="btn-group">
+      <button class="secondary" onclick="shuffleCurrentPage()">Trộn trang này</button>
+      <button onclick="resetInputs()">Làm mới ô nhập</button>
+    </div>
+
+    <div class="pagination">
+      <button onclick="changePage(-1)" id="prevBtn">← Trước</button>
+      <span class="page-info" id="pageDisplay">Trang 1</span>
+      <button onclick="changePage(1)" id="nextBtn">Sau →</button>
+    </div>
+  </div>
+
+  <table id="table">
+    <thead>
+      <tr>
+        <th style="width: 20%">Hán tự <span class="eye-icon" onclick="toggleCol(0)">👁️</span></th>
+        <th style="width: 20%">Pinyin <span class="eye-icon" onclick="toggleCol(1)">👁️</span></th>
+        <th style="width: 30%">Nghĩa <span class="eye-icon" onclick="toggleCol(2)">👁️</span></th>
+        <th style="width: 30%">Nhập lại để nhớ</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+let allData = [];
+let currentPage = 1;
+const rowsPerPage = 70;
+let hiddenStatus = [false, false, false]; 
+
+window.onload = function() {
+  fetch('chin.csv')
+    .then(res => res.arrayBuffer())
+    .then(buffer => {
+      const decoder = new TextDecoder('utf-8');
+      const text = decoder.decode(buffer);
+      const lines = text.trim().split(/\r?\n/);
+      
+      allData = lines.map(line => {
+        const delimiter = line.includes(';') ? ';' : ',';
+        return line.split(delimiter).map(cell => cell.trim().replace(/^"|"$/g, ''));
+      });
+
+      allData = allData.filter(row => row.length >= 2);
+      renderTable();
+    })
+    .catch(err => alert("Không tìm thấy file chin.csv!"));
+};
+
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+
+  const start = (currentPage - 1) * rowsPerPage;
+  const end = start + rowsPerPage;
+  const pageData = allData.slice(start, end);
+
+  pageData.forEach((row, index) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="hanzi clickable-cell ${hiddenStatus[0] ? 'hidden' : ''}" onclick="toggleCell(this)">${row[0]}</td>
+      <td class="pinyin clickable-cell ${hiddenStatus[1] ? 'hidden' : ''}" onclick="toggleCell(this)">${row[1] || ''}</td>
+      <td class="meaning clickable-cell ${hiddenStatus[2] ? 'hidden' : ''}" onclick="toggleCell(this)">${row[2] || ''}</td>
+      <td>
+        <input type="text" 
+               data-ans="${row[0]}" 
+               onblur="validateInput(this)" 
+               oninput="clearStatus(this)"
+               spellcheck="false">
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const totalPages = Math.ceil(allData.length / rowsPerPage);
+  document.getElementById('pageDisplay').innerText = `Trang ${currentPage} / ${totalPages}`;
+  document.getElementById('prevBtn').disabled = currentPage === 1;
+  document.getElementById('nextBtn').disabled = currentPage === totalPages;
+}
+
+// HÀM MỚI: Nhấn vào ô để ẩn/hiện
+function toggleCell(cell) {
+  cell.classList.toggle('hidden');
+}
+
+function changePage(dir) {
+  currentPage += dir;
+  renderTable();
+  window.scrollTo(0, 0);
+}
+
+function shuffleCurrentPage() {
+  const start = (currentPage - 1) * rowsPerPage;
+  const end = Math.min(start + rowsPerPage, allData.length);
+  let pageSlice = allData.slice(start, end);
+  
+  for (let i = pageSlice.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pageSlice[i], pageSlice[j]] = [pageSlice[j], pageSlice[i]];
+  }
+
+  allData.splice(start, pageSlice.length, ...pageSlice);
+  renderTable();
+}
+
+function toggleCol(colIndex) {
+  hiddenStatus[colIndex] = !hiddenStatus[colIndex];
+  const colClasses = ['hanzi', 'pinyin', 'meaning'];
+  const targetClass = colClasses[colIndex];
+  
+  document.querySelectorAll('.' + targetClass).forEach(cell => {
+    if (hiddenStatus[colIndex]) cell.classList.add('hidden');
+    else cell.classList.remove('hidden');
+  });
+}
+
+function validateInput(input) {
+  const correct = input.dataset.ans.trim();
+  const user = input.value.trim();
+
+  if (user === "") {
+    input.classList.remove('correct', 'wrong');
+    return;
+  }
+
+  if (user === correct) {
+    input.classList.add('correct');
+    input.classList.remove('wrong');
+  } else {
+    input.classList.add('wrong');
+    input.classList.remove('correct');
+  }
+}
+
+function clearStatus(input) {
+  if (input.value === "") input.classList.remove('correct', 'wrong');
+}
+
+function resetInputs() {
+  document.querySelectorAll('input').forEach(i => {
+    i.value = '';
+    i.classList.remove('correct', 'wrong');
+  });
+}
+</script>
+
+</body>
+</html>

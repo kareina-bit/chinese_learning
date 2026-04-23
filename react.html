@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Luyện phản xạ nói</title>
+  <style>
+    :root { 
+      --primary: #14b8a6; 
+      --success-bg: #dcfce7; --success-border: #22c55e; 
+      --error-bg: #fee2e2; --error-border: #ef4444; 
+    }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; background-color: #f8fafc; color: #334155; display:flex; justify-content:center; align-items:center; min-height:100vh; margin: 0; }
+    
+    .nav-button {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: #3b82f6;
+      color: white;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+    .nav-button:hover {
+      background: #2563eb;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+    }
+    
+    .container { max-width: 1000px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
+    
+    h2 { text-align: center; color: var(--primary); margin-bottom: 20px; }
+    
+    .level { display: flex; justify-content: center; gap: 15px; margin-bottom: 35px; }
+    
+    .sentence { font-size: 26px; margin-bottom: 30px; color: #1e293b; font-weight: 500; line-height: 1.4; }
+    
+    input[type="text"] { 
+      width: 100%; padding: 15px; border: 2px solid #cbd5e1; border-radius: 8px; 
+      text-align: center; font-size: 20px; outline: none; transition: 0.2s; background: #fff;
+      margin-bottom: 25px;
+    }
+    input:focus { border-color: var(--primary); }
+    
+    .hint { color: var(--primary); margin-top: 20px; font-size: 20px; font-weight: 500; min-height: 30px; line-height: 1.4; }
+    
+    .controls { display: flex; justify-content: center; gap: 15px; margin-top: 35px; }
+    
+    button { 
+      padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; 
+      font-weight: 600; transition: 0.2s; background: var(--primary); color: white;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    button:disabled { background: #cbd5e1; cursor: not-allowed; }
+    button.secondary { background: #64748b; }
+    
+    .level button { background: #e2e8f0; color: #475569; }
+    .level button.active { background: var(--primary); color: white; }
+  </style>
+</head>
+<body>
+
+<a href="index.html" class="nav-button">← Flashcard Hán tự</a>
+
+<div class="container">
+  <h2>Luyện phản xạ nói</h2>
+  <div class="level">
+    <button onclick="setLevel(1)" class="active">Dễ</button>
+    <button onclick="setLevel(2)">Trung</button>
+    <button onclick="setLevel(3)">Khó</button>
+  </div>
+
+  <div class="sentence" id="vn"></div>
+  <input type="text" placeholder="Nhập tiếng Trung...">
+  <div class="hint" id="hint"></div>
+
+  <div class="controls">
+    <button class="secondary" onclick="showHint()">Gợi ý</button>
+    <button class="secondary" onclick="shuffleCurrentLevel()">Random</button>
+    <button onclick="prevCard()">← Trước</button>
+    <button onclick="nextCard()">Sau →</button>
+  </div>
+</div>
+
+<script>
+let allData = [];
+let filteredData = [];
+let index = 0;
+let level = 1;
+
+window.onload = function() {
+  fetch('chin_ju.csv')
+    .then(res => res.arrayBuffer())
+    .then(buffer => {
+      const decoder = new TextDecoder('utf-8');
+      const text = decoder.decode(buffer);
+      const lines = text.trim().split(/\r?\n/);
+      
+      allData = lines.map(line => {
+        const delimiter = line.includes(';') ? ';' : ',';
+        return line.split(delimiter).map(cell => cell.trim().replace(/^"|"$/g, ''));
+      });
+
+      allData = allData.filter(row => row.length >= 2);
+      filterDataByLevel();
+      render();
+    })
+    .catch(err => {
+      document.getElementById('vn').innerText = "Không tìm thấy file chin_ju.csv!";
+      document.getElementById('hint').innerText = "";
+    });
+};
+
+function filterDataByLevel() {
+  const startRow = (level - 1) * 100;
+  const endRow = level * 100;
+  filteredData = allData.slice(startRow, endRow);
+  index = 0; // Reset index when changing level
+}
+
+function render() {
+  if (!filteredData.length) {
+    document.getElementById('vn').innerText = "Không có dữ liệu cho mức độ này";
+    document.getElementById('hint').innerText = "";
+    return;
+  }
+
+  const row = filteredData[index];
+  if (row && row.length >= 2) {
+    document.getElementById('vn').innerText = row[0] || 'Không có dữ liệu'; // full hanzi làm đề bài
+    document.getElementById('hint').innerText = ''; // Ẩn gợi ý ban đầu
+  } else {
+    document.getElementById('vn').innerText = "Dữ liệu không hợp lệ";
+    document.getElementById('hint').innerText = "";
+  }
+}
+
+function nextCard() {
+  if (filteredData.length === 0) return;
+  index = (index + 1) % filteredData.length;
+  document.querySelector('input').value = '';
+  render();
+}
+
+function prevCard() {
+  if (filteredData.length === 0) return;
+  index = (index - 1 + filteredData.length) % filteredData.length;
+  document.querySelector('input').value = '';
+  render();
+}
+
+function showHint() {
+  if (filteredData.length === 0) return;
+  const row = filteredData[index];
+  if (row && row.length >= 2) {
+    document.getElementById('hint').innerText = row[1] || ''; // pinyin
+  }
+}
+
+function shuffleCurrentLevel() {
+  if (filteredData.length === 0) return;
+  
+  // Shuffle the filteredData array
+  for (let i = filteredData.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filteredData[i], filteredData[j]] = [filteredData[j], filteredData[i]];
+  }
+  
+  index = 0; // Reset to first card after shuffle
+  document.querySelector('input').value = '';
+  render();
+}
+
+function setLevel(lv) {
+  level = lv;
+  document.querySelectorAll('.level button').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.level button')[lv-1].classList.add('active');
+  filterDataByLevel();
+  render();
+}
+</script>
+
+</body>
+</html>
